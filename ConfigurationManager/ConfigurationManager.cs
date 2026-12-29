@@ -16,6 +16,7 @@ using ConfigurationManager.Utilities;
 using static UnityEngine.UI.CanvasScaler;
 using UnityEngine.UI;
 using System.Security.Policy;
+using Oc.OcInput;
 
 namespace ConfigurationManager
 {
@@ -151,6 +152,9 @@ namespace ConfigurationManager
             {
                 if (_displayingWindow == value)
                     return;
+
+                OcInputTrack inst = SingletonMonoBehaviour<OcInputTrack>.Inst;
+
                 _displayingWindow = value;
 
                 SettingFieldDrawer.ClearCache();
@@ -169,11 +173,17 @@ namespace ConfigurationManager
                         _previousCursorLockState = _obsoleteCursor ? Convert.ToInt32((bool)_curLockState.GetValue(null, null)) : (int)_curLockState.GetValue(null, null);
                         _previousCursorVisible = (bool)_curVisible.GetValue(null, null);
                     }
+                    // 操作を止める
+                    inst.DisablePlayerControll();
+
                 }
                 else
                 {
                     if (!_previousCursorVisible || _previousCursorLockState != 0) // 0 = CursorLockMode.None
                         SetUnlockCursor(_previousCursorLockState, _previousCursorVisible);
+
+                    inst.EnablePlayerControll();
+
                 }
 
                 DisplayingWindowChanged?.Invoke(this, new ValueChangedEventArgs<bool>(value));
@@ -309,19 +319,28 @@ namespace ConfigurationManager
 
         private void CalculateWindowRect()
         {
-            
+            var width = Mathf.Min(Screen.width, 650);
+            var height = Screen.height < 560 ? Screen.height : Screen.height - 100;
+            var offsetX = Mathf.RoundToInt((Screen.width - width) / 2f);
+            var offsetY = Mathf.RoundToInt((Screen.height - height) / 2f);
+            SettingWindowRect = new Rect(offsetX, offsetY, width, height);
 
-            _menuWidth = Mathf.Min(Screen.width, 650);
-            _menuHeight = Screen.height < 560 ? Screen.height : Screen.height - 100;
-            _menuOffsetX = Mathf.RoundToInt((Screen.width - _menuWidth) / 2f);
-            _menuOffsetY = Mathf.RoundToInt((Screen.height - _menuHeight) / 2f);
+            _screenRect = new Rect(0, 0, Screen.width, Screen.height);
 
-            _wScale = Screen.width / screenSize.x;
-            _hScale = Screen.height / screenSize.y;
-            SettingWindowRect = new Rect(_menuOffsetX / _wScale,
-                                                           _menuOffsetY / _hScale,
-                                                           _menuWidth / _wScale,
-                                                           _menuHeight / _hScale);
+            LeftColumnWidth = Mathf.RoundToInt(SettingWindowRect.width / 2.5f);
+            RightColumnWidth = (int)SettingWindowRect.width - LeftColumnWidth - 115;
+
+            //_menuWidth = Mathf.Min(Screen.width, 650);
+            //_menuHeight = Screen.height < 560 ? Screen.height : Screen.height - 100;
+            //_menuOffsetX = Mathf.RoundToInt((Screen.width - _menuWidth) / 2f);
+            //_menuOffsetY = Mathf.RoundToInt((Screen.height - _menuHeight) / 2f);
+
+            //_wScale = Screen.width / screenSize.x;
+            //_hScale = Screen.height / screenSize.y;
+            ////SettingWindowRect = new Rect(_menuOffsetX / _wScale,
+            ////                                               _menuOffsetY / _hScale,
+            ////                                               _menuWidth / _wScale,
+            ////                                               _menuHeight / _hScale);
 
             //SettingWindowRect = new Rect(_menuOffsetX,
             //                                   _menuOffsetY,
@@ -329,12 +348,12 @@ namespace ConfigurationManager
             //                                   _menuHeight);
 
 
-            // 全画面ボタン化して閉じるようにしている？
-            _screenRect = new Rect(0, 0, Screen.width / _wScale, Screen.height / _hScale);
-            _screenRect = new Rect(0, 0, Screen.width, Screen.height);
+            //// 全画面ボタン化して閉じるようにしている？
+            //_screenRect = new Rect(0, 0, Screen.width / _wScale, Screen.height / _hScale);
+            //_screenRect = new Rect(0, 0, Screen.width, Screen.height);
 
-            LeftColumnWidth = Mathf.RoundToInt(SettingWindowRect.width / 2.5f);
-            RightColumnWidth = (int)SettingWindowRect.width - LeftColumnWidth - 115;
+            //LeftColumnWidth = Mathf.RoundToInt(SettingWindowRect.width / 2.5f);
+            //RightColumnWidth = (int)SettingWindowRect.width - LeftColumnWidth - 115;
         }
 
 
@@ -350,14 +369,14 @@ namespace ConfigurationManager
                     !SettingWindowRect.Contains(Input.mousePosition))
                     DisplayingWindow = false;
 
-                GUIUtility.ScaleAroundPivot(new Vector2(_wScale, _hScale), Vector2.zero);
+                //GUIUtility.ScaleAroundPivot(new Vector2(_wScale, _hScale), Vector2.zero);
 
                 // 背景色
                 GUI.Box(SettingWindowRect, GUIContent.none, new GUIStyle { normal = new GUIStyleState { background = WindowBackground } });
 
                 this.SettingWindowRect = GUILayout.Window(WindowId, SettingWindowRect, SettingsWindow, "Plugin / mod settings for Craftopia");
 
-                GUI.matrix = Matrix4x4.identity;
+                //GUI.matrix = Matrix4x4.identity;
 
                 // これのせいでF1とかで消せなかった。
                 // 入力をなかったことにする処理だが多分不要…？
