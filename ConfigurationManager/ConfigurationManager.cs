@@ -34,7 +34,7 @@ namespace ConfigurationManager
         /// <summary>
         /// Version constant
         /// </summary>
-        public const string Version = "17.0";
+        public const string Version = "17.2.0";
 
         private const string ShortcutsCategoryName = "Keyboard shortcuts";
 
@@ -392,6 +392,7 @@ namespace ConfigurationManager
             UiLog.InfoSink = message => Logger.LogDebug(message);
             UiLog.WarnSink = message => Logger.LogWarning(message);
             UiLog.ExceptionSink = ex => Logger.LogError(ex);
+            PlayerInput.MenuCursorLock = CursorLockMode.None;
 
             // Only stops the hotbar from reacting while typing, so the window has to keep working without it
             try { new Harmony(GUID).PatchAll(typeof(ConfigurationManager).Assembly); }

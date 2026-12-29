@@ -103,6 +103,11 @@ internal sealed class ConfigurationManagerAttributes
     public string ButtonText;
 
     /// <summary>
+    /// Close the settings window before running <see cref="Button"/>. Use this if the action opens a window of its own.
+    /// </summary>
+    public bool? ButtonClosesWindow;
+
+    /// <summary>
     /// Tell the user that the new value is only used after the game is restarted.
     /// Requires ConfigurationManager for Craftopia.
     /// </summary>

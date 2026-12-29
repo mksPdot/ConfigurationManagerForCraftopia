@@ -23,7 +23,6 @@ namespace ConfigurationManager.UI
 
         private readonly ConfigurationManager owner;
         private readonly ModWindow shell;
-        private readonly MenuInputGuard guard = new MenuInputGuard();
 
         private readonly List<SettingRow> rows = new List<SettingRow>();
         private readonly List<CategoryView> categories = new List<CategoryView>();
@@ -97,7 +96,7 @@ namespace ConfigurationManager.UI
             catch (Exception)
             {
                 // 途中まで組み立てた画面や、止めたままの操作を残さない
-                this.guard.Close();
+                PlayerInput.Refresh(false);
                 this.shell.Destroy();
                 throw;
             }
@@ -105,7 +104,7 @@ namespace ConfigurationManager.UI
 
         public void Destroy()
         {
-            this.guard.Close();
+            PlayerInput.Refresh(false);
             this.shell.Destroy();
         }
 
@@ -113,7 +112,7 @@ namespace ConfigurationManager.UI
         {
             if (open)
             {
-                this.guard.Open();
+                PlayerInput.Refresh(true);
                 this.RefreshAll();
             }
             else
@@ -121,7 +120,7 @@ namespace ConfigurationManager.UI
                 this.Popup.Close();
                 this.confirm.Close();
                 this.Capture.Cancel();
-                this.guard.Close();
+                PlayerInput.Refresh(false);
                 this.wasTyping = false;
                 this.owner.WindowSize = this.shell.StoredSize;
             }
@@ -154,7 +153,7 @@ namespace ConfigurationManager.UI
                 return;
             }
 
-            this.guard.Hold(this.Host.HasKeyboardFocus);
+            PlayerInput.Refresh(true, this.Host.HasKeyboardFocus);
             this.Capture.Tick();
 
             if (this.errorUntil > 0f && Time.unscaledTime >= this.errorUntil)
@@ -184,7 +183,7 @@ namespace ConfigurationManager.UI
                 return;
             }
 
-            this.guard.Hold(this.Host.HasKeyboardFocus);
+            PlayerInput.Refresh(true, this.Host.HasKeyboardFocus);
             this.wasTyping = this.typingNow();
         }
 
@@ -577,6 +576,12 @@ namespace ConfigurationManager.UI
 
         public void RunButton(SettingEntryBase setting)
         {
+            if (setting.ButtonClosesWindow == true)
+            {
+                // 操作とカーソルをゲームへ返してから、MOD の処理に渡す
+                this.shell.SetOpen(false);
+            }
+
             try
             {
                 setting.Button();

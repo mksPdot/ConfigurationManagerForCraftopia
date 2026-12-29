@@ -27,6 +27,10 @@ ConfigurationManager.dll を参照する必要はありません。
 Config.Bind("Tools", "Reload", "", new ConfigDescription("データを読み直す", null,
     new ConfigurationManagerAttributes { Button = Reload, ButtonText = "読み直す" }));
 
+// 自分のメニューを開くボタン。設定画面を閉じてから実行する
+Config.Bind("Tools", "OpenMenu", "", new ConfigDescription("メニューを開く", null,
+    new ConfigurationManagerAttributes { Button = OpenMenu, ButtonClosesWindow = true }));
+
 // 他の設定がオンのときだけ表示する
 Config.Bind("General", "Speed", 1f, new ConfigDescription("速さ", null,
     new ConfigurationManagerAttributes { VisibleWhen = () => EnableFeature.Value }));

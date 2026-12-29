@@ -142,6 +142,11 @@ namespace ConfigurationManager
         public string ButtonText { get; protected set; }
 
         /// <summary>
+        /// Close the settings window before running <see cref="Button"/>
+        /// </summary>
+        public bool? ButtonClosesWindow { get; protected set; }
+
+        /// <summary>
         /// The new value is only used after the game is restarted
         /// </summary>
         public bool? RequiresRestart { get; protected set; }
