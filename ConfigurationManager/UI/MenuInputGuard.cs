@@ -1,7 +1,10 @@
+using System.Reflection;
 using HarmonyLib;
+using Oc;
 using Oc.OcInput;
 using OcModUi;
 using UnityEngine;
+using Cursor = UnityEngine.Cursor;
 
 namespace ConfigurationManager.UI
 {
@@ -14,11 +17,8 @@ namespace ConfigurationManager.UI
     /// </summary>
     internal sealed class MenuInputGuard
     {
-        private static readonly AccessTools.FieldRef<OcInputTrack, bool> inGameRef =
-            AccessTools.FieldRefAccess<OcInputTrack, bool>("_inGame");
-
-        private static readonly AccessTools.FieldRef<OcInputTrack, bool> menuEnabledRef =
-            AccessTools.FieldRefAccess<OcInputTrack, bool>("_enableMenuControll");
+        private static readonly FieldInfo inGameField = AccessTools.Field(typeof(OcInputTrack), "_inGame");
+        private static readonly FieldInfo menuEnabledField = AccessTools.Field(typeof(OcInputTrack), "_enableMenuControll");
 
         private bool menuWasEnabled;
         private bool typing;
@@ -39,7 +39,7 @@ namespace ConfigurationManager.UI
             this.previousVisible = Cursor.visible;
 
             OcInputTrack input = SingletonMonoBehaviour<OcInputTrack>.Inst;
-            this.menuWasEnabled = input != null && menuEnabledRef(input);
+            this.menuWasEnabled = input != null && read(menuEnabledField, input, true);
 
             this.Hold(false);
         }
@@ -96,7 +96,7 @@ namespace ConfigurationManager.UI
             input.DisablePlayerControll();
             input.DisableMenuControll();
 
-            bool playing = inGameRef(input) && !input.ShowingUI;
+            bool playing = read(inGameField, input, OcPlMng.LocalPl != null) && !input.ShowingUI;
 
             if (playing)
             {
@@ -110,6 +110,12 @@ namespace ConfigurationManager.UI
 
             // 名前と違い、場面に合わせてカーソルを出し入れするだけの処理
             input.OnHideDebugPanel();
+        }
+
+        /// <summary>ゲームの更新で名前が変わっていたら fallback を返す</summary>
+        private static bool read(FieldInfo field, OcInputTrack input, bool fallback)
+        {
+            return field == null ? fallback : (bool)field.GetValue(input);
         }
 
         /// <summary>

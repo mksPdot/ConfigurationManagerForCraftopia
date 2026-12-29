@@ -36,26 +36,7 @@ namespace ConfigurationManager.Utilities
 
         // Search for instances of BaseUnityPlugin to also find dynamically loaded   plugins. Doing this makes checking Chainloader.PluginInfos redundant.
         // Have to use FindObjectsOfType(Type) instead of FindObjectsOfType<T> because the latter is not available in some older unity versions.
-        public static BaseUnityPlugin[] FindPlugins() => BepInEx.Bootstrap.Chainloader.Plugins.Concat(Object.FindObjectsOfType(typeof(BaseUnityPlugin)).Cast<BaseUnityPlugin>()).Distinct().ToArray();
-
-        public static string AppendZero(this string s)
-        {            
-            return !s.Contains(".") ? s + ".0" : s;
-        }
-
-        public static string AppendZeroIfFloat(this string s, Type type)
-        {
-            return type == typeof(float) || type == typeof(double) || type == typeof(decimal) ? s.AppendZero() : s;
-        }
-
-        public static void FillTexture(this Texture2D tex, Color color)
-        {
-            for (var x = 0; x < tex.width; x++)
-                for (var y = 0; y < tex.height; y++)
-                    tex.SetPixel(x, y, color);
-
-            tex.Apply(false);
-        }
+        public static BaseUnityPlugin[] FindPlugins() => BepInEx.Bootstrap.Chainloader.Plugins.Concat(Object.FindObjectsOfType(typeof(BaseUnityPlugin)).Cast<BaseUnityPlugin>()).Where(x => x != null && x.Info?.Metadata != null).Distinct().ToArray();
 
         public static void OpenLog()
         {
@@ -72,6 +53,9 @@ namespace ConfigurationManager.Utilities
                     return false;
                 }
             }
+
+            // The log in which plugins write
+            if (TryOpen(Path.Combine(Paths.BepInExRootPath, "LogOutput.log"))) return;
 
             var candidates = new List<string>();
 

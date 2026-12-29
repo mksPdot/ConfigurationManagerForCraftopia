@@ -332,3 +332,6 @@ ASALocalRun/
 
 # Game and Unity assemblies are referenced from the local installation
 /lib/
+
+# Copies of the released files kept before replacing them
+/backup_workshop_*/

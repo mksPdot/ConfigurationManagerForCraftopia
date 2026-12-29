@@ -91,6 +91,14 @@ namespace ConfigurationManager.UI
             GUI.matrix = matrix;
             GUI.skin = skin;
 
+            // IMGUI は外側をクリックしても入力欄のフォーカスを手放さないので、こちらで外す
+            Event current = Event.current;
+
+            if (current.type == EventType.MouseDown || (current.type == EventType.KeyDown && current.keyCode == KeyCode.Escape))
+            {
+                GUIUtility.keyboardControl = 0;
+            }
+
             this.layoutReady = true;
             this.HasKeyboardFocus = GUIUtility.keyboardControl != 0;
         }

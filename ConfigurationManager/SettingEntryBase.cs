@@ -198,7 +198,7 @@ namespace ConfigurationManager
                             }
                             break;
                         }
-                        return;
+                        break;
                 }
             }
         }
