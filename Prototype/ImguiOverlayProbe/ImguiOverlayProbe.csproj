@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Release</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{6E0C2B0B-6A0F-4C0B-9C4E-0D6E6C1B7F21}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>ImguiOverlayProbe</RootNamespace>
+    <AssemblyName>ImguiOverlayProbe</AssemblyName>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <LangVersion>latest</LangVersion>
+    <Deterministic>true</Deterministic>
+    <Optimize>true</Optimize>
+    <DebugType>embedded</DebugType>
+    <OutputPath>bin\</OutputPath>
+    <SteamAppsDir Condition=" '$(SteamAppsDir)' == '' ">S:\Program Files\Steam\steamapps</SteamAppsDir>
+    <CraftopiaManagedDir>$(SteamAppsDir)\common\Craftopia\Craftopia_Data\Managed</CraftopiaManagedDir>
+    <BepInExCoreDir>$(SteamAppsDir)\workshop\content\1307550\2519948110\BepInEx\core</BepInExCoreDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <GameReference Include="AD__Overcraft;AD_External_i2;Mirror;Unity.TextMeshPro;UnityEngine;UnityEngine.CoreModule;UnityEngine.IMGUIModule;UnityEngine.InputLegacyModule;UnityEngine.TextRenderingModule;UnityEngine.UI;UnityEngine.UIModule" />
+    <Reference Include="@(GameReference)">
+      <HintPath>$(CraftopiaManagedDir)\%(Identity).dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(BepInExCoreDir)\0Harmony.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="BepInEx">
+      <HintPath>$(BepInExCoreDir)\BepInEx.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="ProbePlugin.cs" />
+    <Compile Include="..\..\ConfigurationManager\UI\*.cs" />
+    <Compile Include="..\..\Shared\OcModUi\**\*.cs" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

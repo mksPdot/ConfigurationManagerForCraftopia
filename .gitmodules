@@ -1,0 +1,3 @@
+[submodule "Shared/OcModUi"]
+	path = Shared/OcModUi
+	url = https://github.com/mksPdot/OcModUi.git
