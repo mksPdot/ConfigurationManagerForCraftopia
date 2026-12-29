@@ -67,7 +67,12 @@ namespace ConfigurationManager
         private readonly ConfigEntry<bool> _hideSingleSection;
         private readonly ConfigEntry<Vector2> _windowSize;
 
+        private readonly SettingEntryBase _ownShortcut;
+
         private readonly SettingsWindow _window;
+
+        /// <summary>Values of the settings with RequiresRestart when they were first seen in this session</summary>
+        private readonly Dictionary<ConfigEntryBase, object> _valuesInUse = new Dictionary<ConfigEntryBase, object>();
 
         private List<SettingEntryBase> _allSettings = new List<SettingEntryBase>();
         private string _searchString = string.Empty;
@@ -88,6 +93,8 @@ namespace ConfigurationManager
             _closeKeybind = Config.Bind("General", "Close config manager", new KeyboardShortcut(KeyCode.Escape), new ConfigDescription("Close key"));
             _hideSingleSection = Config.Bind("General", "Hide single sections", false, new ConfigDescription("Show section title for plugins with only one section"));
             _windowSize = Config.Bind("General", "Window size", Vector2.zero, new ConfigDescription("Last size of the window. Set to 0 to use the default size."));
+
+            _ownShortcut = new ConfigSettingEntry(_keybind, null) { PluginInfo = new BepInPlugin(GUID, "Configuration Manager", Version) };
 
             _window = new SettingsWindow(this);
         }
@@ -134,6 +141,84 @@ namespace ConfigurationManager
         {
             _displayingWindow = open;
             DisplayingWindowChanged?.Invoke(this, new ValueChangedEventArgs<bool>(open));
+        }
+
+        internal bool IsRestartPending(SettingEntryBase setting)
+        {
+            return setting is ConfigSettingEntry entry && _valuesInUse.TryGetValue(entry.Entry, out var value) && !Equals(value, setting.Get());
+        }
+
+        /// <summary>Settings of BepInEx itself are left out because a mistake there can keep plugins from loading</summary>
+        internal bool CanResetAll(PluginSettingsData plugin)
+        {
+            return plugin.Categories.SelectMany(x => x.Settings).All(x => x.PluginInstance != null);
+        }
+
+        /// <summary>All settings of the plugin that "Reset all" would change, including those that are currently filtered out</summary>
+        internal List<SettingEntryBase> GetChangedSettings(PluginSettingsData plugin)
+        {
+            return _allSettings.Where(x => x.PluginInfo == plugin.Info
+                                           && x is ConfigSettingEntry
+                                           && x.ReadOnly != true
+                                           && !x.HideDefaultButton
+                                           && !x.HasNoValue
+                                           && (x.DefaultValue != null || x.SettingType.IsClass)
+                                           && !Equals(x.Get(), x.DefaultValue)).ToList();
+        }
+
+        internal void ResetSettings(List<SettingEntryBase> settings)
+        {
+            foreach (var group in settings.OfType<ConfigSettingEntry>().GroupBy(x => x.Entry.ConfigFile))
+            {
+                // Write the file once at the end instead of once for every setting
+                var saveOnSet = group.Key.SaveOnConfigSet;
+                group.Key.SaveOnConfigSet = false;
+
+                try
+                {
+                    foreach (var setting in group)
+                        _window.Apply(setting, setting.DefaultValue);
+                }
+                finally
+                {
+                    group.Key.SaveOnConfigSet = saveOnSet;
+                }
+
+                if (saveOnSet)
+                    group.Key.Save();
+            }
+        }
+
+        /// <summary>Settings of other plugins that use the same key combination, or null if there are none</summary>
+        internal string DescribeShortcutConflicts(SettingEntryBase setting)
+        {
+            var shortcut = GetShortcut(setting);
+            if (shortcut == null)
+                return null;
+
+            var others = _allSettings.Concat(new[] { _ownShortcut })
+                .Where(x => x.PluginInfo.GUID != setting.PluginInfo.GUID && GetShortcut(x) == shortcut)
+                .Select(x => x.PluginInfo.Name.TrimStart('!') + " (" + x.GetDisplayName() + ")")
+                .ToArray();
+
+            return others.Length > 0 ? string.Join(", ", others) : null;
+        }
+
+        private static string GetShortcut(SettingEntryBase setting)
+        {
+            if (setting.HasNoValue)
+                return null;
+
+            if (setting.SettingType == typeof(KeyCode))
+                return (KeyCode)setting.Get() == KeyCode.None ? null : setting.Get().ToString();
+
+            if (setting.SettingType != typeof(KeyboardShortcut))
+                return null;
+
+            var shortcut = (KeyboardShortcut)setting.Get();
+            return shortcut.MainKey == KeyCode.None
+                ? null
+                : string.Join("+", new[] { shortcut.MainKey }.Concat(shortcut.Modifiers.OrderBy(x => x)).Select(x => x.ToString()).ToArray());
         }
 
         internal void OpenLog()
@@ -197,6 +282,9 @@ namespace ConfigurationManager
             ModsWithoutSettings = string.Join(", ", modsWithoutSettings.Select(x => x.TrimStart('!')).OrderBy(x => x).ToArray());
             _allSettings = results.ToList();
 
+            foreach (var entry in _allSettings.OfType<ConfigSettingEntry>().Where(x => x.RequiresRestart == true && !_valuesInUse.ContainsKey(x.Entry)))
+                _valuesInUse.Add(entry.Entry, entry.Get());
+
             BuildFilteredSettingList();
         }
 
@@ -232,6 +320,7 @@ namespace ConfigurationManager
                         .Select(x => new PluginSettingsData.PluginSettingsGroupData
                         {
                             Name = x.Key,
+                            DisplayName = GetCategoryName(pluginSettings.Key, x.Key),
                             Settings = x.OrderByDescending(set => set.Order).ThenBy(set => set.DispName).ToList()
                         })
                         .ToList(),
@@ -241,6 +330,17 @@ namespace ConfigurationManager
                 .ToList();
 
             _window.RefreshAll();
+        }
+
+        private string GetCategoryName(BepInPlugin plugin, string category)
+        {
+            // Looks at all settings, so that the name does not change with the active filters
+            var texts = _allSettings
+                .Where(x => x.PluginInfo == plugin && x.Category == category)
+                .Select(x => x.LocalizedCategory)
+                .FirstOrDefault(x => x != null);
+
+            return Localizer.Pick(texts, category);
         }
 
         private static bool IsKeyboardShortcut(SettingEntryBase x)
@@ -259,6 +359,9 @@ namespace ConfigurationManager
                                        setting.DispName + "\n" +
                                        setting.Category + "\n" +
                                        setting.Description + "\n" +
+                                       setting.GetDisplayName() + "\n" +
+                                       setting.GetDescription() + "\n" +
+                                       Localizer.Pick(setting.LocalizedCategory, null) + "\n" +
                                        setting.DefaultValue + "\n" +
                                        value;
 

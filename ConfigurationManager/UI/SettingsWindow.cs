@@ -26,6 +26,7 @@ namespace ConfigurationManager.UI
         private readonly MenuInputGuard guard = new MenuInputGuard();
 
         private readonly List<SettingRow> rows = new List<SettingRow>();
+        private readonly List<CategoryView> categories = new List<CategoryView>();
         private readonly List<PluginItem> pluginItems = new List<PluginItem>();
         private readonly List<Chip> chips = new List<Chip>();
 
@@ -38,6 +39,8 @@ namespace ConfigurationManager.UI
         private TextMeshProUGUI pluginName;
         private TextMeshProUGUI withoutSettings;
         private Button websiteButton;
+        private Button resetAllButton;
+        private ConfirmDialog confirm;
         private TextMeshProUGUI status;
 
         private float nextPoll;
@@ -116,6 +119,7 @@ namespace ConfigurationManager.UI
             else
             {
                 this.Popup.Close();
+                this.confirm.Close();
                 this.Capture.Cancel();
                 this.guard.Close();
                 this.wasTyping = false;
@@ -125,9 +129,15 @@ namespace ConfigurationManager.UI
             this.owner.OnWindowOpenChanged(open);
         }
 
-        /// <summary>選択肢の一覧が開いていれば閉じる。閉じたら true</summary>
+        /// <summary>手前に重なっているもの（確認や選択肢の一覧）があれば閉じる。閉じたら true</summary>
         public bool ClosePopup()
         {
+            if (this.confirm != null && this.confirm.IsOpen)
+            {
+                this.confirm.Close();
+                return true;
+            }
+
             if (this.Popup == null || !this.Popup.IsOpen)
             {
                 return false;
@@ -161,6 +171,9 @@ namespace ConfigurationManager.UI
                 {
                     row.Poll();
                 }
+
+                this.updateVisibility();
+                this.updateResetAll();
             }
         }
 
@@ -207,6 +220,7 @@ namespace ConfigurationManager.UI
             this.Host = root.gameObject.AddComponent<ImguiHost>();
             this.Host.Setup(this.shell.Canvas);
             this.Popup = new PopupList(root, open => this.Host.Suspended = open);
+            this.confirm = new ConfirmDialog(root, open => this.Host.Suspended = open);
 
             this.closeByClickingOutside(root);
 
@@ -302,6 +316,10 @@ namespace ConfigurationManager.UI
             this.websiteButton = UiKit.Button("Website", head, UiText.OpenWebsite, UiTheme.FontTiny, UiTheme.ButtonBack, UiTheme.TextSecondary, 5);
             UiKit.Size(this.websiteButton, 68f, 24f);
             this.websiteButton.onClick.AddListener(() => Utilities.Utils.OpenWebsite(this.selected()?.Website));
+
+            this.resetAllButton = UiKit.Button("ResetAll", head, UiText.ResetAll, UiTheme.FontTiny, UiTheme.ButtonBack, UiTheme.TextSecondary, 5);
+            UiKit.Size(this.resetAllButton, 92f, 24f);
+            this.resetAllButton.onClick.AddListener(this.askResetAll);
 
             this.settingContent = UiKit.ScrollView("Settings", pane.transform, 3f, out this.settingScroll);
             UiKit.Size(this.settingScroll, flexibleWidth: 1f, flexibleHeight: 1f);
@@ -404,11 +422,13 @@ namespace ConfigurationManager.UI
             this.releaseFocus(this.settingContent);
             this.Host.Clear();
             this.rows.Clear();
+            this.categories.Clear();
             clear(this.settingContent);
 
             PluginSettingsData plugin = this.selected();
 
             this.websiteButton.gameObject.SetActive(plugin?.Website != null);
+            this.updateResetAll();
 
             if (plugin == null)
             {
@@ -425,18 +445,22 @@ namespace ConfigurationManager.UI
 
                 foreach (PluginSettingsData.PluginSettingsGroupData category in plugin.Categories)
                 {
+                    CategoryView view = new CategoryView();
+                    this.categories.Add(view);
+
                     if (!string.IsNullOrEmpty(category.Name) && (plugin.Categories.Count > 1 || !this.owner.HideSingleSection))
                     {
-                        this.addCategory(category.Name);
+                        view.Header = this.addCategory(category.DisplayName);
                     }
 
                     foreach (SettingEntryBase setting in category.Settings)
                     {
-                        this.addSetting(setting, index++);
+                        view.Settings.Add(this.addSetting(setting, index++));
                     }
                 }
             }
 
+            this.updateVisibility();
             this.shell.LayoutNow();
 
             if (!keepScroll)
@@ -446,7 +470,7 @@ namespace ConfigurationManager.UI
             }
         }
 
-        private void addCategory(string name)
+        private GameObject addCategory(string name)
         {
             RectTransform line = UiKit.Node("Category", this.settingContent);
             UiKit.Size(line, preferredHeight: 30f);
@@ -456,12 +480,15 @@ namespace ConfigurationManager.UI
 
             TextMeshProUGUI label = UiKit.Label("Name", line, name, UiTheme.FontBody, UiTheme.Accent);
             UiKit.Size(label, preferredWidth: 0f, preferredHeight: 20f, flexibleWidth: 1f);
+            return line.gameObject;
         }
 
-        private void addSetting(SettingEntryBase setting, int index)
+        private VisibleSetting addSetting(SettingEntryBase setting, int index)
         {
+            TextMeshProUGUI note = null;
             Image back = UiKit.Panel("Setting", this.settingContent, index % 2 == 0 ? UiTheme.RowEven : UiTheme.RowOdd, 6);
             UiKit.Horizontal(back.rectTransform, new RectOffset(12, 8, 6, 6), 14f);
+            VisibleSetting view = new VisibleSetting { Setting = setting, Root = back.gameObject };
 
             if (!setting.HideSettingName)
             {
@@ -470,12 +497,17 @@ namespace ConfigurationManager.UI
                 UiKit.Vertical(texts, null, 1f);
 
                 Color color = setting.IsAdvanced == true ? advancedColor : UiTheme.TextPrimary;
-                wrap(UiKit.Label("Name", texts, setting.DispName.TrimStart('!'), UiTheme.FontBody, color));
+                wrap(UiKit.Label("Name", texts, setting.GetDisplayName(), UiTheme.FontBody, color));
 
-                if (!string.IsNullOrEmpty(setting.Description))
+                string description = setting.GetDescription();
+
+                if (!string.IsNullOrEmpty(description))
                 {
-                    wrap(UiKit.Label("Description", texts, setting.Description.Trim(), UiTheme.FontTiny, UiTheme.TextSecondary));
+                    wrap(UiKit.Label("Description", texts, description.Trim(), UiTheme.FontTiny, UiTheme.TextSecondary));
                 }
+
+                note = UiKit.Label("Note", texts, string.Empty, UiTheme.FontTiny, UiTheme.TextSecondary);
+                wrap(note);
             }
 
             RectTransform control = UiKit.Node("Control", back.transform);
@@ -495,17 +527,18 @@ namespace ConfigurationManager.UI
 
                 TextMeshProUGUI message = UiKit.Label("Failed", control, UiText.DrawFailed, UiTheme.FontTiny, UiTheme.Danger);
                 UiKit.Size(message, preferredWidth: 0f, preferredHeight: UiTheme.ControlHeight, flexibleWidth: 1f);
-                return;
+                return view;
             }
 
-            SettingRow row = new SettingRow(setting, editor);
+            SettingRow row = new SettingRow(setting, editor, note, this.owner);
 
-            if (!setting.HideDefaultButton)
+            if (!setting.HideDefaultButton && setting.Button == null)
             {
                 row.AttachReset(this.addReset(back.transform, row));
             }
 
             this.rows.Add(row);
+            return view;
         }
 
         private Button addReset(Transform parent, SettingRow row)
@@ -538,7 +571,78 @@ namespace ConfigurationManager.UI
             catch (Exception ex)
             {
                 ConfigurationManager.Logger.LogError($"Failed to change setting {setting.DispName} - {ex}");
-                this.ShowError(UiText.ApplyFailed(setting.DispName));
+                this.ShowError(UiText.ApplyFailed(setting.GetDisplayName()));
+            }
+        }
+
+        public void RunButton(SettingEntryBase setting)
+        {
+            try
+            {
+                setting.Button();
+            }
+            catch (Exception ex)
+            {
+                ConfigurationManager.Logger.LogError($"Button of {setting.DispName} failed - {ex}");
+                this.ShowError(UiText.ButtonFailed(setting.GetDisplayName()));
+            }
+        }
+
+        private void askResetAll()
+        {
+            PluginSettingsData plugin = this.selected();
+            List<SettingEntryBase> targets = this.owner.GetChangedSettings(plugin);
+
+            if (targets.Count == 0)
+            {
+                return;
+            }
+
+            this.Popup.Close();
+            this.Capture.Cancel();
+            this.confirm.Show(UiText.ConfirmResetAll(plugin.DisplayName, targets.Count), UiText.ResetAll, () =>
+            {
+                this.owner.ResetSettings(targets);
+                this.rebuildSettings(keepScroll: true);
+            });
+        }
+
+        private void updateResetAll()
+        {
+            PluginSettingsData plugin = this.selected();
+            bool available = plugin != null && this.owner.CanResetAll(plugin);
+
+            this.resetAllButton.gameObject.SetActive(available);
+            this.resetAllButton.interactable = available && this.owner.GetChangedSettings(plugin).Count > 0;
+        }
+
+        /// <summary>VisibleWhen の結果に合わせて行を出し入れし、空になったカテゴリの見出しも隠す</summary>
+        private void updateVisibility()
+        {
+            foreach (CategoryView category in this.categories)
+            {
+                bool any = false;
+
+                foreach (VisibleSetting view in category.Settings)
+                {
+                    bool visible = view.Setting.IsVisible();
+                    any |= visible;
+
+                    if (view.Root.activeSelf != visible)
+                    {
+                        if (!visible)
+                        {
+                            this.releaseFocus(view.Root.transform);
+                        }
+
+                        view.Root.SetActive(visible);
+                    }
+                }
+
+                if (category.Header != null && category.Header.activeSelf != any)
+                {
+                    category.Header.SetActive(any);
+                }
             }
         }
 
@@ -606,19 +710,36 @@ namespace ConfigurationManager.UI
             public RowInteraction Interaction;
         }
 
+        private sealed class CategoryView
+        {
+            public GameObject Header;
+            public readonly List<VisibleSetting> Settings = new List<VisibleSetting>();
+        }
+
+        private sealed class VisibleSetting
+        {
+            public SettingEntryBase Setting;
+            public GameObject Root;
+        }
+
         /// <summary>画面に出ている設定 1 行</summary>
         private sealed class SettingRow
         {
             private readonly SettingEditor editor;
+            private readonly TextMeshProUGUI note;
+            private readonly ConfigurationManager owner;
             private Button reset;
             private object last;
             private bool broken;
 
-            public SettingRow(SettingEntryBase setting, SettingEditor editor)
+            public SettingRow(SettingEntryBase setting, SettingEditor editor, TextMeshProUGUI note, ConfigurationManager owner)
             {
                 this.Setting = setting;
                 this.editor = editor;
+                this.note = note;
+                this.owner = owner;
                 this.last = setting.Get();
+                this.updateNote();
             }
 
             public SettingEntryBase Setting { get; }
@@ -634,6 +755,7 @@ namespace ConfigurationManager.UI
                 this.last = this.Setting.Get();
                 this.editor.Refresh();
                 this.updateReset();
+                this.updateNote();
             }
 
             public void Poll()
@@ -655,6 +777,35 @@ namespace ConfigurationManager.UI
                     this.broken = true;
                     ConfigurationManager.Logger.LogError($"Failed to read setting {this.Setting.DispName} - {ex}");
                 }
+            }
+
+            /// <summary>再起動が要ることと、他の MOD とのキーの重なりを名前の下に出す</summary>
+            private void updateNote()
+            {
+                if (this.note == null)
+                {
+                    return;
+                }
+
+                string conflicts = this.owner.DescribeShortcutConflicts(this.Setting);
+                bool restart = this.Setting.RequiresRestart == true;
+                bool pending = restart && this.owner.IsRestartPending(this.Setting);
+
+                List<string> lines = new List<string>();
+
+                if (restart)
+                {
+                    lines.Add(pending ? UiText.RestartPending : UiText.RestartNeeded);
+                }
+
+                if (conflicts != null)
+                {
+                    lines.Add(UiText.ShortcutConflict(conflicts));
+                }
+
+                this.note.gameObject.SetActive(lines.Count > 0);
+                this.note.text = string.Join("\n", lines);
+                this.note.color = pending || conflicts != null ? advancedColor : UiTheme.TextMuted;
             }
 
             /// <summary>初期値のままなら、押せないようにして目立たなくする</summary>

@@ -49,7 +49,11 @@ namespace ConfigurationManager.UI
         {
             Type type = this.setting.SettingType;
 
-            if (this.setting.CustomDrawer != null)
+            if (this.setting.Button != null)
+            {
+                this.buildAction();
+            }
+            else if (this.setting.CustomDrawer != null)
             {
                 ConfigEntryBase entry = (this.setting as ConfigSettingEntry)?.Entry;
                 this.buildImgui(() => this.setting.CustomDrawer(entry));
@@ -137,6 +141,12 @@ namespace ConfigurationManager.UI
         // ------------------------------------------------------------------
         // 標準の部品
         // ------------------------------------------------------------------
+
+        private void buildAction()
+        {
+            Button button = this.button(this.setting.GetButtonText(), -1f, out _);
+            button.onClick.AddListener(() => this.window.RunButton(this.setting));
+        }
 
         private void buildReadOnly()
         {

@@ -1,3 +1,68 @@
+# Configuration Manager for Craftopia
+
+[BepInEx.ConfigurationManager](https://github.com/BepInEx/BepInEx.ConfigurationManager) v17.0 を、Craftopia 向けに改造したものです。
+MOD の設定をゲーム内からまとめて変更できます。既定では F1 キーで開きます。
+
+原作は MarC0 / ManlyMarco 氏、ライセンスは [LGPL-3.0](LICENSE) です。
+
+## 本家との違い
+
+- 画面を uGUI で作り直し、解像度に合わせて拡大するようにした
+- 画面の文言をゲームの言語（日本語・英語・中国語）に合わせる
+- 開いている間はプレイヤーの操作を止める
+- MOD ごとに設定をまとめて初期値へ戻せる
+- 他の MOD と同じキーを割り当てると知らせる
+- MOD 開発者向けの機能を追加（下記）
+
+## MOD 開発者向けの追加機能
+
+[ConfigurationManagerAttributes.cs](ConfigurationManagerAttributes.cs) を自分のプロジェクトにコピーして使います。
+ConfigurationManager.dll を参照する必要はありません。
+本家の ConfigurationManager や、導入していない環境では、追加機能は無視されるだけでエラーにはなりません。
+
+動く見本は [Sample](Sample/SamplePlugin.cs) にあります。
+
+```c#
+// ボタン
+Config.Bind("Tools", "Reload", "", new ConfigDescription("データを読み直す", null,
+    new ConfigurationManagerAttributes { Button = Reload, ButtonText = "読み直す" }));
+
+// 他の設定がオンのときだけ表示する
+Config.Bind("General", "Speed", 1f, new ConfigDescription("速さ", null,
+    new ConfigurationManagerAttributes { VisibleWhen = () => EnableFeature.Value }));
+
+// 再起動が必要なことを知らせる
+Config.Bind("General", "SlotCount", 10, new ConfigDescription("枠の数", null,
+    new ConfigurationManagerAttributes { RequiresRestart = true }));
+
+// ゲームの言語に合わせて名前を変える
+Config.Bind("General", "Speed", 1f, new ConfigDescription("Speed of the player", null,
+    new ConfigurationManagerAttributes
+    {
+        LocalizedDispName = new Dictionary<string, string> { { "ja", "速さ" }, { "zh", "速度" } },
+        LocalizedDescription = new Dictionary<string, string> { { "ja", "プレイヤーの速さ" } },
+        LocalizedCategory = new Dictionary<string, string> { { "ja", "全般" } },
+    }));
+```
+
+- 言語コードは `zh-CN` のような完全一致、`zh` のような前半だけの一致、`en`、`Config.Bind` に渡した文字の順に探します。
+- セクション名とキー名は設定ファイルの見出しになります。公開後に変えると利用者の設定が初期値に戻るので、見た目だけを変えたいときは `Localized...` を使ってください。
+- `Button` と `CustomDrawer` を両方指定すると、この版では `Button`、本家では `CustomDrawer` が使われます。
+
+## ビルド
+
+```
+git clone --recursive https://github.com/mksPdot/ConfigurationManagerForCraftopia.git
+msbuild ConfigurationManager\ConfigurationManager.csproj /p:Configuration=Release /p:SteamAppsDir="C:\Program Files (x86)\Steam\steamapps"
+```
+
+ゲームと Craftopia Mod Loader（BepInEx）が入っている必要があります。
+ビルドすると Workshop のフォルダにもコピーします。不要なら `/p:DeployToGame=false` を付けてください。
+
+---
+
+以下は本家の README です。画面の画像は本家のものです。
+
 ## Plugin / mod configuration manager for BepInEx 5
 An easy way to let user configure how a plugin behaves without the need to make your own GUI. The user can change any of the settings you expose, even keyboard shortcuts.
 

@@ -92,6 +92,52 @@ internal sealed class ConfigurationManagerAttributes
     public bool? IsAdvanced;
 
     /// <summary>
+    /// Show a button that runs this action instead of an editor. No drawing code needed.
+    /// Requires ConfigurationManager for Craftopia. Set <see cref="CustomDrawer"/> as well to support other versions; this one is used when available.
+    /// </summary>
+    public System.Action Button;
+
+    /// <summary>
+    /// Text of the <see cref="Button"/>. The name of the setting is used if this is not set.
+    /// </summary>
+    public string ButtonText;
+
+    /// <summary>
+    /// Tell the user that the new value is only used after the game is restarted.
+    /// Requires ConfigurationManager for Craftopia.
+    /// </summary>
+    public bool? RequiresRestart;
+
+    /// <summary>
+    /// Show the setting only while this returns true, e.g. () => EnableFeature.Value
+    /// Evaluated several times per second while the window is open, so keep it cheap.
+    /// Requires ConfigurationManager for Craftopia.
+    /// </summary>
+    public System.Func<bool> VisibleWhen;
+
+    /// <summary>
+    /// Translations of the setting name. The key is a language code like "en", "ja" or "zh-CN".
+    /// Falls back to "en" and then to the name given to Config.Bind.
+    /// Requires ConfigurationManager for Craftopia.
+    /// </summary>
+    public System.Collections.Generic.Dictionary<string, string> LocalizedDispName;
+
+    /// <summary>
+    /// Translations of the description. See <see cref="LocalizedDispName"/>.
+    /// </summary>
+    public System.Collections.Generic.Dictionary<string, string> LocalizedDescription;
+
+    /// <summary>
+    /// Translations of the category. Setting this on one setting of the category is enough. See <see cref="LocalizedDispName"/>.
+    /// </summary>
+    public System.Collections.Generic.Dictionary<string, string> LocalizedCategory;
+
+    /// <summary>
+    /// Translations of <see cref="ButtonText"/>. See <see cref="LocalizedDispName"/>.
+    /// </summary>
+    public System.Collections.Generic.Dictionary<string, string> LocalizedButtonText;
+
+    /// <summary>
     /// Custom converter from setting type to string for the built-in editor textboxes.
     /// </summary>
     public System.Func<object, string> ObjToStr;

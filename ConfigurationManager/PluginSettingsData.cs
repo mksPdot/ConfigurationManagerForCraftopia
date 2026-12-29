@@ -13,12 +13,14 @@ namespace ConfigurationManager
 
         public string DisplayName => this.Info.Name.TrimStart('!');
 
-        public int SettingCount => this.Categories.Sum(x => x.Settings.Count);
+        public int SettingCount => this.Categories.Sum(x => x.Settings.Count(setting => setting.IsVisible()));
 
         public sealed class PluginSettingsGroupData
         {
             public string Name;
             public List<SettingEntryBase> Settings;
+
+            public string DisplayName;
         }
     }
 }

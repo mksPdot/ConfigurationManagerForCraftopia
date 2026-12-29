@@ -2,6 +2,7 @@
 // Copyright 2018 GNU General Public License v3.0
 
 using BepInEx;
+using ConfigurationManager.Utilities;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -129,6 +130,75 @@ namespace ConfigurationManager
         /// Custom converter from string to setting type for the textbox
         /// </summary>
         public Func<string, object> StrToObj { get; internal set; }
+
+        /// <summary>
+        /// Show a button that runs this action instead of an editor. Takes priority over <see cref="CustomDrawer"/>.
+        /// </summary>
+        public Action Button { get; protected set; }
+
+        /// <summary>
+        /// Text of the <see cref="Button"/>. The name of the setting is used if this is not set.
+        /// </summary>
+        public string ButtonText { get; protected set; }
+
+        /// <summary>
+        /// The new value is only used after the game is restarted
+        /// </summary>
+        public bool? RequiresRestart { get; protected set; }
+
+        /// <summary>
+        /// The setting is only shown while this returns true. Evaluated continuously while the window is open.
+        /// </summary>
+        public Func<bool> VisibleWhen { get; protected set; }
+
+        /// <summary>
+        /// Translations of <see cref="DispName"/>. The key is a language code like "en", "ja" or "zh-CN".
+        /// </summary>
+        public IDictionary<string, string> LocalizedDispName { get; protected set; }
+
+        /// <summary>
+        /// Translations of <see cref="Description"/>
+        /// </summary>
+        public IDictionary<string, string> LocalizedDescription { get; protected set; }
+
+        /// <summary>
+        /// Translations of <see cref="Category"/>. One setting of the category is enough.
+        /// </summary>
+        public IDictionary<string, string> LocalizedCategory { get; protected set; }
+
+        /// <summary>
+        /// Translations of <see cref="ButtonText"/>
+        /// </summary>
+        public IDictionary<string, string> LocalizedButtonText { get; protected set; }
+
+        private bool _visibleWhenFailed;
+
+        internal string GetDisplayName() => Localizer.Pick(LocalizedDispName, DispName ?? string.Empty).TrimStart('!');
+
+        internal string GetDescription() => Localizer.Pick(LocalizedDescription, Description);
+
+        internal string GetButtonText() => Localizer.Pick(LocalizedButtonText, ButtonText) ?? GetDisplayName();
+
+        /// <summary>The setting only draws something and does not hold a value the user can edit</summary>
+        internal bool HasNoValue => Button != null || CustomDrawer != null;
+
+        internal bool IsVisible()
+        {
+            if (VisibleWhen == null || _visibleWhenFailed)
+                return true;
+
+            try
+            {
+                return VisibleWhen();
+            }
+            catch (Exception ex)
+            {
+                // Better to show too much than to hide a setting for no visible reason
+                _visibleWhenFailed = true;
+                ConfigurationManager.Logger.LogWarning($"VisibleWhen of {DispName} failed and will be ignored - {ex}");
+                return true;
+            }
+        }
 
         private static readonly PropertyInfo[] _myProperties = typeof(SettingEntryBase).GetProperties(BindingFlags.Instance | BindingFlags.Public);
 
